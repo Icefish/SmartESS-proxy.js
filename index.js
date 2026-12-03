@@ -1,7 +1,7 @@
 const net = require("net");
 const mqtt = require("mqtt");
 const { loadConfig } = require("./config");
-const { COMMANDS, parseInverterData, buildEybondModbusQuery } = require("./parser");
+const { COMMANDS, parseInverterData, buildMpptQuery, buildInverterQuery } = require("./parser");
 
 const config = loadConfig();
 
@@ -165,10 +165,17 @@ function triggerInverterPoll() {
     return;
   }
 
-  const pollFrame = buildEybondModbusQuery(config.slaveId, 0x1195, 0x002d, LOCAL_POLL_TID);
+  const isMppt = config.deviceType !== "inverter";
+  const pollFrame = isMppt
+    ? buildMpptQuery(config.slaveId, LOCAL_POLL_TID)
+    : buildInverterQuery(config.slaveId, LOCAL_POLL_TID);
+
+  const desc = isMppt
+    ? `MPPT Controller (Slave ${config.slaveId}, Reg 0x0000)`
+    : `Inverter (Slave ${config.slaveId}, Reg 0x1195)`;
 
   activeNodeSocket.write(pollFrame);
-  log(`[InverterPoller] 📡 Sent Modbus poll query (Slave ${config.slaveId}, Reg 0x1195): ${pollFrame.toString("hex").toUpperCase()}`);
+  log(`[InverterPoller] 📡 Sent Modbus poll query (${desc}): ${pollFrame.toString("hex").toUpperCase()}`);
 }
 
 function startPollingSchedule() {
@@ -280,6 +287,7 @@ server.listen(config.listenPort, "0.0.0.0", () => {
   log("SmartESS-proxy.js started.");
   log(`Listening on TCP port: ${config.listenPort}`);
   log(`Mode: ${config.fakeClient ? "FakeClient (Local Only)" : "Hybrid Passthrough (Real Cloud: " + config.realModbusServer + " + Local Polling)"}`);
+  log(`Device Type: ${config.deviceType.toUpperCase()}`);
   log(`Inverter Slave ID: ${config.slaveId} (1~10)`);
   log(`Inverter Poll Interval: ${config.pollInterval}s (${Math.round(config.pollInterval / 60)} min)`);
   log(`MQTT Broker: ${config.mqttServer}:${config.mqttPort}, Topic: ${config.mqttTopic}`);

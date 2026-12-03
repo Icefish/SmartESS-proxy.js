@@ -18,6 +18,9 @@ services:
       # 逆變器通訊地址 (Modbus Slave ID, 可選 1~10, 預設 1)
       - SLAVE_ID=${SLAVE_ID:-1}
 
+      # 設備類型: mppt (MPPT控制器，暫存器 0x0000) / inverter (一體機逆變器，暫存器 0x1195)
+      - DEVICE_TYPE=${DEVICE_TYPE:-mppt}
+
       # 外部 MQTT Broker 設定:
       # 1. 若 MQTT 在區網其他電腦 (如 Home Assistant): 填其區網 IP (例: 192.168.1.100)
       # 2. 若 MQTT 與本容器在同一台主機: 可填 "host.docker.internal" 或主機實體 IP

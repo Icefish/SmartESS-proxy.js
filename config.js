@@ -87,6 +87,7 @@ function loadConfig() {
 
       return (isNaN(parsed) || parsed < 1 || parsed > 10) ? 1 : parsed;
     })(),
+    deviceType: (process.env.DEVICE_TYPE || ini?.deviceType || "mppt").toLowerCase(),
     realModbusServer: process.env.REAL_MODBUS_SERVER || "47.242.188.205",
     realModbusPort: parseInt(process.env.REAL_MODBUS_PORT || "502", 10)
   };
