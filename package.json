@@ -1,0 +1,26 @@
+{
+  "name": "smartess-proxy",
+  "version": "1.0.0",
+  "description": "SmartESS (PowMr) to MQTT proxy in Node.js",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node test/testParser.js"
+  },
+  "dependencies": {
+    "mqtt": "^5.10.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "smartess",
+    "powmr",
+    "inverter",
+    "modbus",
+    "mqtt",
+    "home-assistant"
+  ],
+  "author": "",
+  "license": "ISC"
+}
