@@ -52,6 +52,10 @@ function loadConfig() {
     mqttTopic: process.env.MQTT_TOPIC || ini?.mqttTopic || 'paxyhome/Inverter/',
     updateFrequency: parseInt(process.env.UPDATE_FREQUENCY || ini?.updateFrequency || '10', 10),
     listenPort: parseInt(process.env.LISTEN_PORT || '502', 10),
+    slaveId: (() => {
+      const parsed = parseInt(process.env.SLAVE_ID || ini?.slaveId || '1', 10);
+      return (isNaN(parsed) || parsed < 1 || parsed > 10) ? 1 : parsed;
+    })(),
     realModbusServer: process.env.REAL_MODBUS_SERVER || '47.242.188.205',
     realModbusPort: parseInt(process.env.REAL_MODBUS_PORT || '502', 10)
   };
