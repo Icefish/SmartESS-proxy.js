@@ -80,16 +80,28 @@ mqttClient.on('message', (topic, message) => {
 
 function publishMetrics(metrics) {
   if (!mqttClient.connected) {
+    log("[MQTT] ⚠️ Cannot publish metrics: MQTT client is currently not connected");
+
     return;
   }
 
+  log(`[MQTT] 🚀 Publishing metrics to topic prefix: ${config.mqttTopic}`);
+
   // Publish each sensor metric to individual topics (matching Java version)
   for (const [key, val] of Object.entries(metrics)) {
-    mqttClient.publish(`${config.mqttTopic}${key}`, String(val));
+    const topic = `${config.mqttTopic}${key}`;
+    const valStr = String(val);
+
+    mqttClient.publish(topic, valStr);
+    log(`[MQTT] -> ${topic} = ${valStr}`);
   }
 
   // Also publish combined JSON payload for easy HA integration
-  mqttClient.publish(`${config.mqttTopic}state`, JSON.stringify(metrics));
+  const stateTopic = `${config.mqttTopic}state`;
+  const stateJson = JSON.stringify(metrics);
+
+  mqttClient.publish(stateTopic, stateJson);
+  log(`[MQTT] -> ${stateTopic} = ${stateJson}`);
 }
 
 // ==========================================
@@ -165,10 +177,10 @@ const server = net.createServer((socket) => {
     const parsedResult = parseInverterData(data);
 
     if (parsedResult?.type === 'telemetry') {
-      log(`Parsed Inverter Telemetry: ${JSON.stringify(parsedResult.data)}`);
+      log(`[Parser] ✅ Decoded Telemetry JSON: ${JSON.stringify(parsedResult.data)}`);
       publishMetrics(parsedResult.data);
     } else if (parsedResult?.type === 'state_ack') {
-      log(`Parsed State Ack: ${JSON.stringify(parsedResult.data)}`);
+      log(`[Parser] ✅ Decoded State Ack JSON: ${JSON.stringify(parsedResult.data)}`);
       publishMetrics(parsedResult.data);
     }
   });
