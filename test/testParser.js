@@ -2,7 +2,7 @@ const assert = require("assert");
 const { parseInverterData, buildMpptQuery, buildInverterQuery } = require("../parser");
 
 // ==========================================
-// Test 1: Real MPPT Controller Frame (from device 192.168.1.228)
+// Test 1: Real MPPT Controller Frame (Protocol 2511)
 // ==========================================
 const mpptHex = "3F1D0001002FFF040103280001000100002150005D04000002047004700390025808B10461002A04620000002900000000D995BA62";
 const mpptBuf = Buffer.from(mpptHex, "hex");
