@@ -32,6 +32,11 @@ services:
       - MQTT_PASS=${MQTT_PASS:-}
       - MQTT_TOPIC=${MQTT_TOPIC:-paxyhome/Inverter/}
 
+      # Home Assistant MQTT 自動探索 (Auto Discovery) 設定
+      - HA_DISCOVERY_ENABLE=${HA_DISCOVERY_ENABLE:-true}
+      - HA_DISCOVERY_PREFIX=${HA_DISCOVERY_PREFIX:-homeassistant}
+      - HA_STATUS_TOPIC=${HA_STATUS_TOPIC:-homeassistant/status}
+
       # 輪詢更新頻率 (秒)
       # 輪詢逆變器間隔時間 (秒，預設 60 秒 / 1 分鐘)
       - POLL_INTERVAL=${POLL_INTERVAL:-60}

@@ -7,7 +7,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 # Copy application files
-COPY config.js index.js parser.js ./
+COPY config.js index.js parser.js haDiscovery.js ./
 
 # Modbus TCP standard port
 EXPOSE 502

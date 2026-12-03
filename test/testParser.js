@@ -50,4 +50,22 @@ const inverterQuery1 = buildInverterQuery(1);
 console.log("Test 4 (Generated Inverter query Slave 1):", inverterQuery1.toString("hex").toUpperCase());
 assert.strictEqual(inverterQuery1.toString("hex").toUpperCase(), "63BC0001000AFF0401031195002D90C7");
 
-console.log("✅ All tests passed! MPPT Controller & Inverter frame decoders verified.");
+
+// ==========================================
+// Test 5: Home Assistant Discovery Payload Validation
+// ==========================================
+const { getMpptDiscoveryEntities, getInverterDiscoveryEntities } = require("../haDiscovery");
+const mpptEntities = getMpptDiscoveryEntities("paxyhome/Inverter/");
+assert(mpptEntities.length >= 10, "Should generate at least 10 MPPT discovery entities");
+
+const totalEnergySensor = mpptEntities.find(e => e.objectId === "total_energy");
+assert(totalEnergySensor !== undefined, "total_energy sensor should exist");
+assert.strictEqual(totalEnergySensor.config.device_class, "energy");
+assert.strictEqual(totalEnergySensor.config.state_class, "total_increasing");
+assert.strictEqual(totalEnergySensor.config.unit_of_measurement, "kWh");
+assert.strictEqual(totalEnergySensor.config.device.identifiers[0], "smartess_mppt");
+
+console.log("Test 5 (HA Discovery Entities Count):", mpptEntities.length);
+console.log("Test 5 (Energy Sensor Config for HA Dashboard):", totalEnergySensor.config);
+
+console.log("✅ All tests passed! MPPT Controller, Inverter decoders, and HA Discovery verified.");

@@ -88,6 +88,11 @@ function loadConfig() {
       return (isNaN(parsed) || parsed < 1 || parsed > 10) ? 1 : parsed;
     })(),
     deviceType: (process.env.DEVICE_TYPE || ini?.deviceType || "mppt").toLowerCase(),
+    haDiscoveryEnable: process.env.HA_DISCOVERY_ENABLE !== undefined
+      ? process.env.HA_DISCOVERY_ENABLE === "true"
+      : (ini?.haDiscoveryEnable !== "false"),
+    haDiscoveryPrefix: process.env.HA_DISCOVERY_PREFIX || ini?.haDiscoveryPrefix || "homeassistant",
+    haStatusTopic: process.env.HA_STATUS_TOPIC || ini?.haStatusTopic || "homeassistant/status",
     realModbusServer: process.env.REAL_MODBUS_SERVER || "47.242.188.205",
     realModbusPort: parseInt(process.env.REAL_MODBUS_PORT || "502", 10)
   };

@@ -2,6 +2,7 @@ const net = require("net");
 const mqtt = require("mqtt");
 const { loadConfig } = require("./config");
 const { COMMANDS, parseInverterData, buildMpptQuery, buildInverterQuery } = require("./parser");
+const { publishHomeAssistantDiscovery } = require("./haDiscovery");
 
 const config = loadConfig();
 
@@ -48,6 +49,19 @@ mqttClient.on("connect", () => {
       log(`MQTT subscribe error: ${err.message}`);
     }
   });
+
+  if (config.haDiscoveryEnable) {
+    // 1. Publish discovery config immediately on connect
+    publishHomeAssistantDiscovery(mqttClient, config, log);
+
+    // 2. Subscribe to Home Assistant status topic (birth message on restart)
+    log(`[HA Discovery] Subscribing to ${config.haStatusTopic} for HA restart detection...`);
+    mqttClient.subscribe(config.haStatusTopic, (err) => {
+      if (err) {
+        log(`[HA Discovery] Subscribe error for ${config.haStatusTopic}: ${err.message}`);
+      }
+    });
+  }
 });
 
 mqttClient.on("error", (err) => {
@@ -56,6 +70,17 @@ mqttClient.on("error", (err) => {
 
 mqttClient.on("message", (topic, message) => {
   const payload = message.toString().trim();
+
+  // Handle Home Assistant birth message on HA reboot
+  if (config.haDiscoveryEnable && topic === config.haStatusTopic) {
+    log(`[HA Discovery] 🔄 Received message on ${topic}: ${payload}`);
+    if (payload.toLowerCase() === "online") {
+      log("[HA Discovery] Home Assistant is online. Re-publishing auto discovery configs...");
+      publishHomeAssistantDiscovery(mqttClient, config, log);
+    }
+
+    return;
+  }
 
   log(`MQTT message received: [${topic}] -> ${payload}`);
 
