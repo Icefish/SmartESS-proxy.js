@@ -7,8 +7,12 @@ const config = loadConfig();
 
 let activeNodeSocket = null;
 let pollTimer = null;
+let initialPollTimeout = null;
 let realCloudSocket = null;
 let isReconnectingCloud = false;
+
+// Transaction ID used exclusively by proxy for local polling (0x63BC)
+const LOCAL_POLL_TID = 0x63bc;
 
 function log(msg) {
   const timestamp = new Date().toISOString();
@@ -154,6 +158,44 @@ function connectToRealCloud() {
 }
 
 // ==========================================
+// Inverter Telemetry Polling Function
+// ==========================================
+function triggerInverterPoll() {
+  if (!activeNodeSocket || activeNodeSocket.destroyed) {
+    return;
+  }
+
+  const pollFrame = buildEybondModbusQuery(config.slaveId, 0x1195, 0x002d, LOCAL_POLL_TID);
+
+  activeNodeSocket.write(pollFrame);
+  log(`[InverterPoller] 📡 Sent Modbus poll query (Slave ${config.slaveId}, Reg 0x1195): ${pollFrame.toString("hex").toUpperCase()}`);
+}
+
+function startPollingSchedule() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+
+  if (initialPollTimeout) {
+    clearTimeout(initialPollTimeout);
+    initialPollTimeout = null;
+  }
+
+  // First poll 3 seconds after connection settles
+  initialPollTimeout = setTimeout(() => {
+    triggerInverterPoll();
+  }, 3000);
+
+  // Periodic poll based on configured pollInterval (default 60s)
+  pollTimer = setInterval(() => {
+    triggerInverterPoll();
+  }, config.pollInterval * 1000);
+
+  log(`[InverterPoller] Scheduled polling every ${config.pollInterval}s (first poll in 3s)`);
+}
+
+// ==========================================
 // Inverter Modbus TCP Server
 // ==========================================
 const server = net.createServer((socket) => {
@@ -163,45 +205,35 @@ const server = net.createServer((socket) => {
   activeNodeSocket = socket;
 
   if (config.fakeClient) {
-    // 1. Initial config handshake frame
+    // Local-only mode: send initial config handshake
     socket.write(Buffer.from(COMMANDS.cfg, "hex"));
     log(`[FakeClient] Sent config handshake: ${COMMANDS.cfg}`);
-
-    // 2. Periodic polling timer for telemetry data
-    if (pollTimer) {
-      clearInterval(pollTimer);
-    }
-
-    pollTimer = setInterval(() => {
-      if (!activeNodeSocket || activeNodeSocket.destroyed) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-
-        return;
-      }
-
-      // Build dynamic Eybond Modbus RTU query for configured Slave ID (1~10)
-      const pollFrame = buildEybondModbusQuery(config.slaveId, 0x1195, 0x002d);
-
-      activeNodeSocket.write(pollFrame);
-      log(`[FakeClient] Sent Eybond Modbus poll frame (Slave ${config.slaveId}): ${pollFrame.toString("hex").toUpperCase()}`);
-    }, config.updateFrequency * 1000);
   } else {
-    // Transparent bridge to real SmartESS cloud
+    // Hybrid mode: maintain passthrough to real cloud so mobile App stays online
     connectToRealCloud();
   }
+
+  // In BOTH modes, actively poll the inverter for telemetry at configured interval
+  startPollingSchedule();
 
   socket.on("data", (data) => {
     const hex = data.toString("hex").toUpperCase();
 
-    log(`Node -> Server (${data.length} bytes): ${hex}`);
+    // Check if this incoming frame is a reply to our local injected query (TID == 0x63BC)
+    const isOurPollReply = data.length >= 6 && data.readUInt16BE(0) === LOCAL_POLL_TID;
 
-    // Forward to real cloud if in passthrough mode
-    if (!config.fakeClient) {
-      if (realCloudSocket && !realCloudSocket.destroyed) {
-        realCloudSocket.write(data);
-      } else {
-        log("[Proxy] Warning: Cloud socket not ready, cannot forward node frame");
+    if (isOurPollReply) {
+      log(`Node -> Proxy [Telemetry Reply] (${data.length} bytes): ${hex}`);
+    } else {
+      log(`Node -> Cloud (${data.length} bytes): ${hex}`);
+
+      // Forward genuine node traffic to real cloud in passthrough mode
+      if (!config.fakeClient) {
+        if (realCloudSocket && !realCloudSocket.destroyed) {
+          realCloudSocket.write(data);
+        } else {
+          log("[Proxy] Warning: Cloud socket not ready, cannot forward node frame");
+        }
       }
     }
 
@@ -232,6 +264,11 @@ const server = net.createServer((socket) => {
       pollTimer = null;
     }
 
+    if (initialPollTimeout) {
+      clearTimeout(initialPollTimeout);
+      initialPollTimeout = null;
+    }
+
     if (realCloudSocket && !realCloudSocket.destroyed) {
       realCloudSocket.end();
       realCloudSocket = null;
@@ -240,12 +277,12 @@ const server = net.createServer((socket) => {
 });
 
 server.listen(config.listenPort, "0.0.0.0", () => {
-  log("SmartESS-proxy (Node.js) started.");
-  log(`Listening on TCP port ${config.listenPort}`);
-  log(`Mode: ${config.fakeClient ? "FakeClient (Local Only)" : "Passthrough to Real Cloud (" + config.realModbusServer + ")"}`);
-  log(`Update Frequency: ${config.updateFrequency}s`);
+  log("SmartESS-proxy.js started.");
+  log(`Listening on TCP port: ${config.listenPort}`);
+  log(`Mode: ${config.fakeClient ? "FakeClient (Local Only)" : "Hybrid Passthrough (Real Cloud: " + config.realModbusServer + " + Local Polling)"}`);
   log(`Inverter Slave ID: ${config.slaveId} (1~10)`);
-  log(`MQTT Server: ${config.mqttServer}:${config.mqttPort}, Topic: ${config.mqttTopic}`);
+  log(`Inverter Poll Interval: ${config.pollInterval}s (${Math.round(config.pollInterval / 60)} min)`);
+  log(`MQTT Broker: ${config.mqttServer}:${config.mqttPort}, Topic: ${config.mqttTopic}`);
 });
 
 // ==========================================
@@ -255,6 +292,10 @@ function cleanup() {
   log("Shutting down SmartESS-proxy...");
   if (pollTimer) {
     clearInterval(pollTimer);
+  }
+
+  if (initialPollTimeout) {
+    clearTimeout(initialPollTimeout);
   }
 
   if (activeNodeSocket && !activeNodeSocket.destroyed) {

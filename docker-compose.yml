@@ -30,7 +30,9 @@ services:
       - MQTT_TOPIC=${MQTT_TOPIC:-paxyhome/Inverter/}
 
       # 輪詢更新頻率 (秒)
-      - UPDATE_FREQUENCY=${UPDATE_FREQUENCY:-10}
+      # 輪詢逆變器間隔時間 (秒，預設 60 秒 / 1 分鐘)
+      - POLL_INTERVAL=${POLL_INTERVAL:-60}
+      - UPDATE_FREQUENCY=${UPDATE_FREQUENCY:-60}
 
       # 原廠雲端伺服器 (FAKE_CLIENT=false 時使用)
       - REAL_MODBUS_SERVER=${REAL_MODBUS_SERVER:-47.242.188.205}
